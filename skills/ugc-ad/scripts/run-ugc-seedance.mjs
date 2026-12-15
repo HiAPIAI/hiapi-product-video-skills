@@ -187,8 +187,7 @@ async function withTransientRetries(label, action, maxAttempts = 5) {
   throw lastError;
 }
 
-async function finishTask(seedance, taskId, options) {
-  const config = seedance.resolveConfig();
+async function finishTask(seedance, taskId, options, config) {
   const { response, videoUrl } = await withTransientRetries(
     `Polling HiAPI task ${taskId}`,
     () => seedance.waitForVideo(taskId, config),
@@ -282,16 +281,21 @@ async function main() {
     throw new Error("The bundled demo brief contains example.com placeholder media. Replace every demo URL before a paid generation.");
   }
 
+  // Older adjacent Seedance installations still default to the legacy host.
+  const config = seedance.resolveConfig({
+    ...process.env,
+    HIAPI_BASE_URL: process.env.HIAPI_BASE_URL || "https://api.hiapi.sh",
+  });
   let taskId = cli.resumeTaskId;
   if (taskId) {
     console.error(`Resuming HiAPI task: ${taskId}`);
   } else {
-    const created = await seedance.generateVideo({ ...options, wait: false, save: false });
+    const created = await seedance.generateVideo({ ...options, wait: false, save: false }, config);
     taskId = created.taskId;
     console.error(`HiAPI task created: ${taskId}`);
   }
 
-  const result = await finishTask(seedance, taskId, options);
+  const result = await finishTask(seedance, taskId, options, config);
   const { rawStatus: _rawStatus, ...summary } = result;
   console.log(
     JSON.stringify(
